@@ -1,21 +1,15 @@
-# -*- coding: utf-8 -*-
-"""02e_weight_grid.py 研究模型打分权重网格（固定权重、可解释）"""
 import os
 import importlib.util
 import numpy as np
 import pandas as pd
 import config as cfg
-
 spec = importlib.util.spec_from_file_location("bt", os.path.join(cfg.BASE, "code", "03_backtest.py"))
 bt = importlib.util.module_from_spec(spec); spec.loader.exec_module(bt)
 panel = bt.load_panel()
 ret_mat, amount = bt.load_daily_matrix()
 idx_close = bt.load_index_close()
-
 Z = {f: panel["z_" + f] for f in ["size", "ep", "bp", "lowvol", "lowturn", "rev"]}
-# 先看因子相关性
 print(panel[["z_" + f for f in ["size", "ep", "bp", "lowvol", "lowturn", "rev"]]].corr().round(2).to_string())
-
 grid = {
     "G1 0.5ep+0.5(bp,lowvol,lowturn)": 0.5 * Z["ep"] + 0.5 * (Z["bp"] + Z["lowvol"] + Z["lowturn"]) / 3,
     "G2 0.5ep+0.17bp+0.17lowvol+0.16lowturn": 0.5 * Z["ep"] + 0.17 * Z["bp"] + 0.17 * Z["lowvol"] + 0.16 * Z["lowturn"],

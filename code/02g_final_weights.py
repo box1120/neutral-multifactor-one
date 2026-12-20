@@ -1,12 +1,9 @@
-# -*- coding: utf-8 -*-
-"""02g_final_weights.py 修复 EPS_TTM 后的研究模型权重对比（IC 与中性回测）"""
 import os
 import importlib.util
 import numpy as np
 import pandas as pd
 from scipy import stats
 import config as cfg
-
 spec = importlib.util.spec_from_file_location("bt", os.path.join(cfg.BASE, "code", "03_backtest.py"))
 bt = importlib.util.module_from_spec(spec); spec.loader.exec_module(bt)
 panel = bt.load_panel()
@@ -14,11 +11,9 @@ ret_mat, amount = bt.load_daily_matrix()
 idx_close = bt.load_index_close()
 Z = {f: panel["z_" + f] for f in ["size", "ep", "bp", "lowvol", "lowturn", "rev"]}
 dates = sorted(panel["signal_date"].unique())
-
 def score(w):
     s = sum(v * Z[k] for k, v in w.items())
     return s
-
 def ic_stat(sc):
     r = []
     for d in dates:
@@ -27,7 +22,6 @@ def ic_stat(sc):
     r = np.array(r, dtype=float)
     r = r[np.isfinite(r)]
     return r.mean(), r.mean() / r.std(ddof=1) * np.sqrt(len(r))
-
 grid = {
     "B0 基准 size+ep+bp": {"size": 1/3, "ep": 1/3, "bp": 1/3},
     "W1 等权5 size+ep+bp+lv+lt": {"size": .2, "ep": .2, "bp": .2, "lowvol": .2, "lowturn": .2},

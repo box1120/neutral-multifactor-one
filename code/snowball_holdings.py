@@ -1,4 +1,4 @@
-﻿import pandas as pd, config as cfg, os
+import pandas as pd, config as cfg, os
 p = pd.read_csv(os.path.join(cfg.OUT, "factor_panel.csv"), dtype={"code6": str})
 p["signal_date"] = pd.to_datetime(p["signal_date"])
 last = p["signal_date"].max()

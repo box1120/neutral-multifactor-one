@@ -1,15 +1,11 @@
-# -*- coding: utf-8 -*-
-"""02b_factor_compare.py 组合打分方案对比（研究模型因子组合筛选）"""
 import os
 import numpy as np
 import pandas as pd
 from scipy import stats
 import config as cfg
-
 panel = pd.read_csv(os.path.join(cfg.OUT, "factor_panel.csv"), dtype={"code6": str})
 panel["signal_date"] = pd.to_datetime(panel["signal_date"])
 print("每月股票数（前6个月/后3个月）:", panel.groupby("signal_date").size().iloc[[0, 1, 2, 3, 4, 5, -3, -2, -1]].to_dict())
-
 combos = {
     "A size+ep+bp+lowvol": ["size", "ep", "bp", "lowvol"],
     "B +lowturn": ["size", "ep", "bp", "lowvol", "lowturn"],
@@ -34,8 +30,6 @@ for name, fs in combos.items():
     rows.append({"combo": name, "IC": ics.mean(), "ICIR": ics.mean() / ics.std(ddof=1),
                  "t": ics.mean() / ics.std(ddof=1) * np.sqrt(len(ics)), "win": (ics > 0).mean()})
 print(pd.DataFrame(rows).round(4).to_string())
-
-# 分年度 IC（组合 C 与 A）
 for name in ["A size+ep+bp+lowvol", "C +lowturn+rev", "G base only"]:
     fs = combos[name]
     tmp = panel.assign(sc=panel[["z_" + f for f in fs]].mean(axis=1))

@@ -1,22 +1,16 @@
-# -*- coding: utf-8 -*-
-"""02c_combo_backtest.py 研究模型打分方式对比：IC + 组合回测指标"""
 import os
 import importlib.util
 import numpy as np
 import pandas as pd
 from scipy import stats
 import config as cfg
-
 spec = importlib.util.spec_from_file_location("bt", os.path.join(cfg.BASE, "code", "03_backtest.py"))
 bt = importlib.util.module_from_spec(spec); spec.loader.exec_module(bt)
-
 panel = bt.load_panel()
 ret_mat, amount = bt.load_daily_matrix()
 idx_close = bt.load_index_close()
-
 def mean_z(cols):
     return panel[["z_" + c for c in cols]].mean(axis=1)
-
 panel["sc_base"] = mean_z(["size", "ep", "bp"])
 variants = {
     "V0 base": None,

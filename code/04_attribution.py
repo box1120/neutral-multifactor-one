@@ -1,45 +1,20 @@
-# -*- coding: utf-8 -*-
-"""
-04_attribution.py
-收益归因与风险分析：
-  1. 每月横截面回归：个股超额收益(相对中证500) = α + Σ β_k × 标准化因子_k + ε
-     → 得到各因子的月度收益 λ_k,t 与截距 α_t
-  2. 组合收益归因：组合主动收益 = α_t + Σ E_k,t × λ_k,t + 残差
-     E_k,t 为组合在因子 k 上的暴露（持仓因子均值）
-  3. 风格暴露时序、极端月份、回撤区间、滚动指标
-
-输出：
-  output/attribution_lambda.csv    月度因子收益与回归统计
-  output/attribution_summary.csv   归因汇总（研究模型、基准模型）
-  output/attribution_monthly.csv   月度归因明细
-  output/exposures.csv             组合因子暴露
-  output/risk_tables.csv           回撤区间、最差月份等
-  output/figures/fig_attribution.png / fig_exposure.png / fig_rolling.png
-"""
 import os
 import numpy as np
 import pandas as pd
 import config as cfg
 import matplotlib.pyplot as plt
-
 FACTORS = ["size", "ep", "bp", "roe", "lowvol", "rev"]
 FACTOR_CN = {"size": "小市值", "ep": "EP", "bp": "BP", "roe": "ROE", "lowvol": "低波动", "rev": "反转",
              "alpha": "截距项(α)", "resid": "残差"}
-
-
 def load_panel():
     p = pd.read_csv(os.path.join(cfg.OUT, "factor_panel.csv"), dtype={"code6": str})
     for c in ["signal_date", "exec_date", "end_date"]:
         p[c] = pd.to_datetime(p[c])
     return p
-
-
 def pick(panel_t, score_col):
     g = panel_t[panel_t["tradable"] & panel_t["fwd_ret"].notna()].sort_values(score_col, ascending=False)
     k = max(int(round(len(g) * cfg.TOP_QUANTILE)), 1)
     return g.head(k)
-
-
 def cross_section_regression(panel):
     recs = []
     zcols = ["z_" + f for f in FACTORS]
@@ -58,8 +33,6 @@ def cross_section_regression(panel):
             rec["lam_" + f] = beta[i + 1]
         recs.append(rec)
     return pd.DataFrame(recs)
-
-
 def attribute(panel, lam, score_col, name):
     rows = []
     for d, g in panel.groupby("signal_date"):
@@ -80,8 +53,6 @@ def attribute(panel, lam, score_col, name):
         rec["resid"] = active - tot
         rows.append(rec)
     return pd.DataFrame(rows)
-
-
 def summarize(attr, name):
     rows = []
     total = attr["active_ret"].sum()
@@ -95,8 +66,6 @@ def summarize(attr, name):
                      "share": s.sum() / total if total != 0 else np.nan,
                      "t": s.mean() / s.std(ddof=1) * np.sqrt(n) if s.std(ddof=1) > 0 else np.nan})
     return pd.DataFrame(rows)
-
-
 def drawdown_episodes(nav, top=4):
     nav = nav.dropna()
     peak = nav.cummax()
@@ -124,37 +93,27 @@ def drawdown_episodes(nav, top=4):
                          "days_to_trough": (trough - start).days, "days_to_recover": np.nan})
     ep = pd.DataFrame(episodes).sort_values("depth").head(top)
     return ep
-
-
 def main():
     panel = load_panel()
     lam = cross_section_regression(panel)
     lam.to_csv(os.path.join(cfg.OUT, "attribution_lambda.csv"), index=False, encoding="utf-8-sig")
-
     attr_r = attribute(panel, lam, "score_research", "研究模型")
     attr_b = attribute(panel, lam, "score_base", "基准模型")
     attr = pd.concat([attr_r, attr_b], ignore_index=True)
     attr.to_csv(os.path.join(cfg.OUT, "attribution_monthly.csv"), index=False, encoding="utf-8-sig")
-
     summ = pd.concat([summarize(attr_r, "研究模型"), summarize(attr_b, "基准模型")], ignore_index=True)
     summ.to_csv(os.path.join(cfg.OUT, "attribution_summary.csv"), index=False, encoding="utf-8-sig")
     print(summ.round(4).to_string())
-
-    # 风格暴露平均
     exp_cols = ["exp_" + f for f in FACTORS]
     exp_sum = attr.groupby("portfolio")[exp_cols].mean().T
     exp_sum.index = [FACTOR_CN[f] for f in FACTORS]
     exp_sum.to_csv(os.path.join(cfg.OUT, "exposure_average.csv"), encoding="utf-8-sig")
     print(exp_sum.round(3).to_string())
-
-    # 因子收益统计
     lam_stats = lam[[c for c in lam.columns if c.startswith("lam_") or c == "alpha"]].describe().T
     lam_stats["t"] = lam[[c for c in lam.columns if c.startswith("lam_") or c == "alpha"]].mean() / \
                      lam[[c for c in lam.columns if c.startswith("lam_") or c == "alpha"]].std(ddof=1) * np.sqrt(len(lam))
     lam_stats.to_csv(os.path.join(cfg.OUT, "lambda_summary.csv"), encoding="utf-8-sig")
     print(lam_stats.round(4).to_string())
-
-    # ---- 风险表 ----
     nav_df = pd.read_csv(os.path.join(cfg.OUT, "backtest_nav.csv"), index_col=0, parse_dates=True)
     nav_r = nav_df["研究模型_中性"]
     nav_b = nav_df["基准模型_中性"]
@@ -163,22 +122,16 @@ def main():
     episodes = pd.concat([ep_r, ep_b], ignore_index=True)
     episodes.to_csv(os.path.join(cfg.OUT, "drawdown_episodes.csv"), index=False, encoding="utf-8-sig")
     print(episodes.round(4).to_string())
-
-    # 研究组合最差月份及当月因子收益
     r = attr_r.set_index("signal_date")
     worst = r.sort_values("active_ret").head(6)[["active_ret", "alpha"] + ["contrib_" + f for f in FACTORS] + ["resid"]]
     worst.to_csv(os.path.join(cfg.OUT, "worst_months.csv"), encoding="utf-8-sig")
     print(worst.round(4).to_string())
-
-    # 年度归因
     attr_r2 = attr_r.copy(); attr_r2["year"] = attr_r2["signal_date"].dt.year
     cols = ["active_ret", "alpha"] + ["contrib_" + f for f in FACTORS] + ["resid"]
     yearly = attr_r2.groupby("year")[cols].sum() * 100
     yearly.columns = ["主动收益", "α", "小市值", "EP", "BP", "ROE", "低波动", "反转", "残差"]
     yearly.to_csv(os.path.join(cfg.OUT, "attribution_yearly.csv"), encoding="utf-8-sig")
     print(yearly.round(2).to_string())
-
-    # ---- 图：研究模型累计归因（堆叠柱 + 主动收益折线）----
     a = attr_r.sort_values("signal_date").copy()
     a["year"] = a["signal_date"].dt.year
     ysum = a.groupby("year")[["alpha"] + ["contrib_" + f for f in FACTORS] + ["resid"]].sum() * 100
@@ -204,8 +157,6 @@ def main():
     ax.legend(frameon=False, ncol=5, fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.1))
     ax.grid(axis="y", alpha=0.3)
     fig.savefig(os.path.join(cfg.FIG, "fig_attribution.png")); plt.close(fig)
-
-    # ---- 图：风格暴露时序 ----
     fig, ax = plt.subplots(figsize=(9, 4.4))
     exp_t = attr_r.set_index("signal_date")[exp_cols]
     exp_t.columns = [FACTOR_CN[f] for f in FACTORS]
@@ -218,8 +169,6 @@ def main():
     ax.legend(frameon=False, ncol=6, loc="upper center", bbox_to_anchor=(0.5, -0.1))
     ax.grid(alpha=0.3)
     fig.savefig(os.path.join(cfg.FIG, "fig_exposure.png")); plt.close(fig)
-
-    # ---- 图：滚动 12 个月收益与夏普 ----
     r_ret = nav_r.pct_change().fillna(0)
     roll_ret = (nav_r / nav_r.shift(252) - 1) * 100
     roll_sharpe = (r_ret.rolling(252).mean() * 252 - cfg.RF_ANNUAL) / (r_ret.rolling(252).std() * np.sqrt(252))
@@ -230,9 +179,6 @@ def main():
     axes[1].axhline(0, color="black", linewidth=0.8)
     axes[1].set_title("滚动12个月夏普比率"); axes[1].grid(alpha=0.3)
     fig.savefig(os.path.join(cfg.FIG, "fig_rolling.png")); plt.close(fig)
-
     print("DONE")
-
-
 if __name__ == "__main__":
     main()

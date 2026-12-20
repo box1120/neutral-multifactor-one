@@ -1,0 +1,15 @@
+﻿import pandas as pd, config as cfg, os
+p = pd.read_csv(os.path.join(cfg.OUT, "factor_panel.csv"), dtype={"code6": str})
+p["signal_date"] = pd.to_datetime(p["signal_date"])
+last = p["signal_date"].max()
+g = p[(p["signal_date"] == last) & p["tradable"] & p["score_research"].notna()].sort_values("score_research", ascending=False)
+k = max(round(len(g) * cfg.TOP_QUANTILE), 1)
+cols = [c for c in ["code6", "name", "industry", "close_", "price", "score_research"] if c in p.columns]
+print(cols)
+sel = g.head(k)[cols].copy()
+sel["weight"] = round(1.0 / len(sel), 4)
+out = os.path.join(cfg.OUT, "snowball_first_holdings.csv")
+sel.to_csv(out, index=False, encoding="utf-8-sig")
+print("signal", last.date(), "n=", len(sel))
+print(sel.head(15).to_string(index=False))
+print(sel["industry"].value_counts().head(6).to_string())

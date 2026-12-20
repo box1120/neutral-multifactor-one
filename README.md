@@ -45,14 +45,9 @@ code/
   02g_final_weights.py    权重方案对比
   snowball_holdings.py    生成雪球首期建仓清单（最新信号 2025-11-28，取前20%共99只）
   exploratory/            早期因子对比与权重网格脚本（研究过程，部分结论已作废）
-results/
-  ic_summary.csv, quintile_summary.csv, spread_summary.csv, ...
-  backtest_metrics.csv, backtest_nav.csv, holding_turnover.csv, ...
-  attribution_summary.csv, attribution_yearly.csv, lambda_summary.csv, ...
-  fee_summary.csv, fee_sensitivity.csv, capacity_summary.csv, ...
-  snowball_first_holdings.csv
-  figures/*.png
 ```
+
+运行后，脚本会把中间数据写入 `data/`，把结果 CSV 与图表写入 `output/`（二者由脚本自动生成，不随仓库提交；上述结果数字均为本地运行产出）。
 
 ## 运行环境与步骤
 

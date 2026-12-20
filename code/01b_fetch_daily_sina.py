@@ -1,21 +1,10 @@
-# -*- coding: utf-8 -*-
-"""
-01b_fetch_daily_sina.py
-用新浪行情接口（akshare stock_zh_a_hist_sina，前复权）补齐每日行情：
-输出字段与 baostock 版本保持一致：date, code, close, volume, amount, turn, pctChg, tradestatus, isST
-  - close：前复权收盘价；volume：股；amount：元；turn：换手率(%)；pctChg：由前复权收盘价计算的涨跌幅(%)
-  - tradestatus：成交量>0 记为 1；isST：按成分股名称是否含 ST 标记
-"""
 import os
 import time
 import pandas as pd
 import akshare as ak
 import config as cfg
-
 DAILY_DIR = os.path.join(cfg.DATA, "daily")
 FIELDS = ["date", "code", "close", "volume", "amount", "turn", "pctChg", "tradestatus", "isST"]
-
-
 def main():
     cons = pd.read_csv(os.path.join(cfg.DATA, "zz500_constituents.csv"), dtype={"code": str})
     codes = sorted(cons["code"].dropna().unique())
@@ -54,7 +43,5 @@ def main():
             print(f"{i+1}/{len(todo)} failed={len(failed)}", flush=True)
         time.sleep(0.25)
     print("done failed", len(failed), failed[:30], flush=True)
-
-
 if __name__ == "__main__":
     main()
